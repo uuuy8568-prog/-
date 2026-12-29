@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>diveintothesea</title>
+  <style>
+    :root {
+      --bg-top: #041527;
+      --bg-mid: #082843;
+      --bg-bot: #020b14;
+      --line: rgba(190, 226, 255, 0.74);
+      --line-soft: rgba(165, 212, 250, 0.4);
+      --text: #e6f4ff;
+      --muted: rgba(200, 228, 250, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+    }
+
+    /* ===== Password Lock Screen ===== */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #0c3558 0%, #041322 70%, #020911 100%);
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #lock-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .pin-dots {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 2rem;
+    }
+    .pin-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line);
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+    .pin-dot.filled {
+      background: #e0f2fe;
+      box-shadow: 0 0 10px rgba(186, 230, 253, 0.7);
+      transform: scale(1.1);
+    }
+    .pin-input {
+      background: transparent;
+      border: 1px solid rgba(190, 226, 255, 0.45);
+      border-radius: 999px;
+      padding: 12px 24px;
+      color: var(--text);
+      font-size: 1.15rem;
+      letter-spacing: 0.5em;
+      text-align: center;
+      width: 210px;
+      outline: none;
+      backdrop-filter: blur(4px);
+    }
+    .pin-input::placeholder {
+      letter-spacing: 0.2em;
+      color: rgba(190, 226, 255, 0.35);
+      font-size: 0.9rem;
+    }
+    .lock-btn {
+      margin-top: 1.2rem;
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 10px 30px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      transition: background 0.25s ease, transform 0.15s ease;
+    }
+    .lock-btn:active {
+      transform: scale(0.96);
+      background: rgba(186, 230, 253, 0.15);
+    }
+    .shake {
+      animation: shake 0.35s ease;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+
+    /* ===== Ocean Scene ===== */
+    #scene {
+      position: relative;
+      width: max(100vw, 1180px);
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% 0%, rgba(56, 189, 248, 0.16) 0%, transparent 70%),
+        linear-gradient(180deg, #06213a 0%, #09304f 42%, #051b2f 78%, #020c16 100%);
+    }
+
+    .ray {
+      position: absolute;
+      top: -10%;
+      width: 18%;
+      height: 85%;
+      background: linear-gradient(180deg, rgba(186, 230, 253, 0.08) 0%, transparent 100%);
+      transform-origin: top center;
+      pointer-events: none;
+      filter: blur(8px);
+    }
+    .ray.r1 { left: 10%; transform: rotate(12deg); }
+    .ray.r2 { left: 38%; width: 22%; transform: rotate(-4deg); }
+    .ray.r3 { left: 72%; transform: rotate(-16deg); }
+
+    .line-art {
+      fill: none;
+      stroke: var(--line);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .line-soft {
+      fill: none;
+      stroke: var(--line-soft);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #bubbles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .bubble {
+      position: absolute;
+      bottom: -40px;
+      border-radius: 50%;
+      border: 1px solid rgba(200, 234, 255, 0.45);
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.16), transparent 65%);
+      animation: rise linear infinite;
+    }
+    @keyframes rise {
+      0% { transform: translateY(0) translateX(0); opacity: 0; }
+      10% { opacity: 0.7; }
+      50% { transform: translateY(-50vh) translateX(12px); }
+      90% { opacity: 0.45; }
+      100% { transform: translateY(-112vh) translateX(-10px); opacity: 0; }
+    }
+
+    .seaweed {
+      transform-origin: bottom center;
+      animation: sway 6s ease-in-out infinite;
+    }
+    .seaweed.s2 { animation-duration: 7.5s; animation-delay: -1.5s; }
+    .seaweed.s3 { animation-duration: 5.5s; animation-delay: -2.2s; }
+    @keyframes sway {
+      0%, 100% { transform: rotate(-3deg); }
+      50% { transform: rotate(4deg); }
+    }
+
+    /* ===== Interactive Line-Art Elements (No hints, no labels) ===== */
+    .item {
+      position: absolute;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      outline: none;
+      transition: transform 0.25s ease, filter 0.25s ease;
+      z-index: 10;
+    }
+    .item:active {
+      transform: scale(0.95);
+    }
+
+    .anim-float { animation: floatY 5.5s ease-in-out infinite; }
+    .anim-swim-r { animation: swimGentleR 8s ease-in-out infinite; }
+    .anim-swim-l { animation: swimGentleL 9s ease-in-out infinite; }
+    .anim-bob { animation: bobBottle 6s ease-in-out infinite; }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-9px); }
+    }
+    @keyframes swimGentleR {
+      0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+      50% { transform: translate(16px, -10px) rotate(2deg); }
+    }
+    @keyframes swimGentleL {
+      0%, 100% { transform: translate(0, 0) rotate(2deg); }
+      50% { transform: translate(-14px, -7px) rotate(-2deg); }
+    }
+    @keyframes bobBottle {
+      0%, 100% { transform: translateY(0) rotate(-18deg); }
+      50% { transform: translateY(-8px) rotate(-10deg); }
+    }
+
+    #el-manta { top: 11%; left: 6%; width: 250px; }
+    #el-turtle { top: 20%; left: 68%; width: 205px; }
+    #el-hourglass { top: 46%; left: 12%; width: 92px; }
+    #el-porthole { top: 53%; left: 37%; width: 106px; transform: translate(-50%, -50%); }
+    #el-helm { top: 43%; left: 56%; width: 106px; }
+    #el-plank { top: 64%; left: 73%; width: 162px; }
+    #el-bottle { bottom: 27%; left: 84%; width: 112px; }
+    #el-shell-trash { bottom: 8%; left: 19%; width: 136px; z-index: 14; }
+    #el-clam-pearl { bottom: 7%; left: 48%; transform: translateX(-50%); width: 184px; z-index: 15; }
+    #el-crevice { bottom: 7%; left: 77%; width: 154px; }
+
+    #clam-top-lid {
+      transform-origin: 70px 62px;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #el-clam-pearl.opened #clam-top-lid { transform: rotate(-36deg) translateY(-10px); }
+    #clam-pearl-circle {
+      opacity: 0.25;
+      transition: opacity 0.6s ease, filter 0.6s ease;
+    }
+    #el-clam-pearl.opened #clam-pearl-circle {
+      opacity: 1;
+      filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.95));
+    }
+
+    /* ===== Modal ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 11, 20, 0.68);
+      backdrop-filter: blur(7px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 82vh;
+      overflow-y: auto;
+      background: rgba(6, 28, 48, 0.94);
+      border: 1px solid rgba(186, 230, 253, 0.45);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      position: relative;
+      color: var(--text);
+      line-height: 1.8;
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1.4rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px 8px;
+    }
+    .modal-title {
+      font-size: 1.05rem;
+      letter-spacing: 0.15em;
+      color: #bae6fd;
+      margin-bottom: 14px;
+      font-weight: 500;
+    }
+    .modal-body {
+      font-size: 0.98rem;
+      color: rgba(236, 246, 255, 0.95);
+      white-space: pre-line;
+    }
+    .pearl-icon {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    /* ===== Trash Talk Wall (便條貼牆) ===== */
+    .wall-card {
+      max-width: 540px;
+    }
+    .wall-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mode-pill {
+      display: inline-flex;
+      background: rgba(2, 14, 26, 0.65);
+      border: 1px solid rgba(186, 230, 253, 0.28);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mode-btn.active {
+      background: rgba(186, 230, 253, 0.2);
+      color: var(--text);
+    }
+    .wall-count {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .trash-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .trash-textarea {
+      width: 100%;
+      min-height: 78px;
+      background: rgba(2, 14, 26, 0.6);
+      border: 1px solid rgba(186, 230, 253, 0.35);
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+    }
+    .trash-textarea:focus {
+      border-color: rgba(186, 230, 253, 0.8);
+    }
+    .trash-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .trash-submit {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--text);
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .trash-submit:active {
+      background: rgba(186, 230, 253, 0.2);
+    }
+    .wall-section-label {
+      margin-top: 16px;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      border-bottom: 1px solid rgba(186, 230, 253, 0.16);
+      padding-bottom: 4px;
+    }
+    .trash-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 12px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding: 6px 4px 10px 2px;
+    }
+    .sticky-note {
+      position: relative;
+      padding: 12px 12px 14px;
+      border-radius: 4px 12px 12px 4px;
+      color: #0b2438;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+      border-top: 6px solid rgba(255, 255, 255, 0.35);
+      transition: transform 0.2s ease;
+      min-height: 106px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .sticky-note:hover {
+      transform: translateY(-2px) rotate(0deg) !important;
+    }
+    .sticky-note.c0 { background: #dff3ff; transform: rotate(-1.6deg); }
+    .sticky-note.c1 { background: #cce8ff; transform: rotate(1.4deg); }
+    .sticky-note.c2 { background: #e8f5e9; transform: rotate(-1deg); }
+    .sticky-note.c3 { background: #e3f2fd; transform: rotate(1.8deg); }
+    .trash-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.68rem;
+      color: rgba(11, 36, 56, 0.68);
+      margin-bottom: 6px;
+      gap: 4px;
+    }
+    .trash-text {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #072033;
+    }
+    .empty-wall {
+      grid-column: 1 / -1;
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 22px 8px;
+    }
+    .sync-note {
+      font-size: 0.72rem;
+      color: rgba(186, 230, 253, 0.58);
+      margin-top: 10px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Password Screen (No title text) ===== -->
+  <div id="lock-screen">
+    <div class="pin-dots" id="pin-dots">
+      <span class="pin-dot"></span>
+      <span class="pin-dot"></span>
+      <span class="pin-dot"></span>
+      <span class="pin-dot"></span>
+    </div>
+    <input
+      id="pin-input"
+      class="pin-input"
+      type="tel"
+      inputmode="numeric"
+      maxlength="4"
+      placeholder="····"
+      autocomplete="off"
+    />
+    <button id="unlock-btn" class="lock-btn">ENTER</button>
+  </div>
+
+  <!-- ===== Underwater Scene ===== -->
+  <main id="scene">
+    <div class="ray r1"></div>
+    <div class="ray r2"></div>
+    <div class="ray r3"></div>
+    <div id="bubbles"></div>
+
+    <svg id="bg-svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(560, 445) rotate(-7)" opacity="0.48">
+        <path class="line-art" stroke-width="2.2" d="M -390 -40 L -320 95 Q -120 135 210 115 Q 340 95 400 -20 L 315 -60 L 210 -45 L -230 -35 Z"/>
+        <path class="line-soft" stroke-width="1.3" d="M -360 18 Q -40 48 355 15"/>
+        <path class="line-soft" stroke-width="1.3" d="M -340 55 Q -20 82 310 52"/>
+        <path class="line-art" stroke-width="1.8" d="M 190 -46 L 200 -130 L 330 -118 L 325 -56"/>
+        <line class="line-soft" stroke-width="1.2" x1="205" y1="-92" x2="328" y2="-84"/>
+        <line class="line-art" stroke-width="2.2" x1="-385" y1="-35" x2="-530" y2="-115"/>
+        <line class="line-soft" stroke-width="1.1" x1="-470" y1="-82" x2="-240" y2="-210"/>
+        <line class="line-art" stroke-width="2.4" x1="-180" y1="-36" x2="-195" y2="-290"/>
+        <line class="line-art" stroke-width="2.8" x1="30" y1="-42" x2="10" y2="-340"/>
+        <line class="line-art" stroke-width="2" x1="215" y1="-128" x2="210" y2="-240"/>
+        <line class="line-art" stroke-width="1.6" x1="-265" y1="-175" x2="-115" y2="-195"/>
+        <line class="line-art" stroke-width="1.6" x1="-80" y1="-215" x2="115" y2="-230"/>
+        <line class="line-art" stroke-width="1.5" x1="-55" y1="-285" x2="80" y2="-295"/>
+        <path class="line-soft" stroke-width="1.2" d="M -260 -35 L -240 104 M -180 -36 L -165 113 M -100 -38 L -90 118 M -15 -40 L -10 120 M 70 -42 L 70 118 M 155 -44 L 150 112 M 240 -48 L 235 100"/>
+        <path class="line-soft" stroke-width="0.9" d="M -195 -285 L 10 -335 M 10 -335 L 210 -235 M -180 -36 L 10 -290 M 30 -42 L 210 -220"/>
+        <path class="line-soft" stroke-width="1.2" d="M -70 -215 Q -30 -150 15 -140 Q 45 -180 105 -225"/>
+      </g>
+
+      <path class="line-art" stroke-width="1.6" opacity="0.55" d="M 0 675 Q 190 630 390 680 T 820 670 T 1200 650"/>
+      <path class="line-soft" stroke-width="1.1" opacity="0.35" d="M 0 725 Q 280 695 580 735 T 1200 715"/>
+
+      <path class="line-art" stroke-width="1.6" opacity="0.6" d="M 15 710 Q 30 620 110 615 Q 175 612 205 685 Q 225 695 250 715"/>
+      <g class="seaweed">
+        <path class="line-art" stroke-width="1.5" d="M 62 630 Q 40 560 72 490 Q 100 420 68 355"/>
+        <path class="line-soft" stroke-width="1.2" d="M 76 625 Q 98 555 78 485 Q 58 430 92 380"/>
+      </g>
+      <g class="seaweed s2">
+        <path class="line-art" stroke-width="1.5" d="M 135 620 Q 160 555 128 485 Q 100 425 138 350"/>
+        <path class="line-soft" stroke-width="1.2" d="M 152 632 Q 178 575 160 510"/>
+      </g>
+
+      <path class="line-art" stroke-width="1.6" opacity="0.6" d="M 940 705 Q 970 615 1060 608 Q 1140 600 1190 675"/>
+      <g class="seaweed s3">
+        <path class="line-art" stroke-width="1.5" d="M 1030 615 Q 1005 535 1042 460 Q 1072 400 1036 335"/>
+        <path class="line-soft" stroke-width="1.2" d="M 1055 612 Q 1085 545 1058 475 Q 1035 420 1068 370"/>
+      </g>
+      <g class="seaweed">
+        <path class="line-art" stroke-width="1.4" d="M 1118 625 Q 1148 560 1116 495 Q 1090 440 1125 390"/>
+      </g>
+
+      <g opacity="0.88">
+        <!-- 左側圓潤珊瑚＋柔和鹿角 -->
+        <g transform="translate(278, 668)">
+          <path class="line-art" stroke-width="1.8" d="M -42 20 Q -44 -20 -12 -28 Q 4 -32 16 -24 Q 42 -20 44 20 Z"/>
+          <path class="line-soft" stroke-width="1.1" d="M -26 12 Q -24 -12 -6 -18 M -6 14 Q -4 -14 10 -16 M 14 12 Q 20 -8 30 -8"/>
+          <path class="line-art" stroke-width="1.6" d="M -18 -26 Q -28 -52 -16 -72 M -18 -46 Q -38 -58 -40 -74 M -12 -48 Q 4 -66 12 -80"/>
+        </g>
+        <!-- 右側圓潤珊瑚＋柔和鹿角 -->
+        <g transform="translate(888, 668)">
+          <path class="line-art" stroke-width="1.8" d="M -44 20 Q -40 -22 -10 -28 Q 14 -34 38 -18 Q 46 -4 44 20 Z"/>
+          <path class="line-soft" stroke-width="1.1" d="M -26 12 Q -20 -12 -2 -18 M 6 14 Q 10 -12 24 -10"/>
+          <path class="line-art" stroke-width="1.6" d="M 10 -26 Q 18 -54 8 -76 M 14 -48 Q 34 -62 40 -78 M 4 -52 Q -14 -68 -24 -82"/>
+        </g>
+      </g>
+    </svg>
+
+
+
+    <button id="el-manta" class="item anim-swim-r" aria-label="manta">
+      <svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg">
+        <!-- 優雅流線鬼蝠魟（收斂尖翼、雙頭鰭、細長尾鞭） -->
+        <path class="line-art" stroke-width="2" d="
+          M 34 74
+          C 76 58, 128 30, 192 16
+          C 178 38, 188 54, 232 62
+          C 246 58, 258 54, 268 52
+          C 258 64, 246 72, 234 76
+          C 246 82, 256 88, 264 94
+          C 246 92, 230 88, 214 84
+          C 174 96, 148 114, 134 134
+          C 116 108, 78 90, 34 74 Z
+        "/>
+        <path class="line-art" stroke-width="1.3" d="M 36 74 C 18 76, 10 84, 8 96"/>
+        <path class="line-soft" stroke-width="1.1" d="M 186 24 C 166 56, 152 90, 138 128"/>
+        <path class="line-soft" stroke-width="1" d="M 62 74 C 118 64, 172 60, 224 72"/>
+        <path class="line-soft" stroke-width="0.95" d="M 196 68 C 193 74, 193 80, 196 86 M 203 69 C 200 75, 200 81, 203 86 M 210 70 C 207 76, 207 81, 210 85"/>
+        <circle cx="236" cy="73" r="1.8" fill="rgba(225,246,255,0.9)"/>
+      </svg>
+    </button>
+
+    <button id="el-turtle" class="item anim-swim-l" aria-label="turtle">
+      <svg viewBox="0 0 180 115" xmlns="http://www.w3.org/2000/svg">
+        <path class="line-art" stroke-width="2" d="M 48 64 Q 56 26 98 28 Q 138 30 144 64 Q 102 74 48 64 Z"/>
+        <path class="line-soft" stroke-width="1.3" d="M 76 34 L 70 58 L 96 66 L 122 58 L 116 34 Z M 76 34 L 96 28 L 116 34 M 70 58 L 50 62 M 122 58 L 142 62"/>
+        <path class="line-art" stroke-width="1.8" d="M 48 58 Q 22 46 16 62 Q 20 74 46 66"/>
+        <circle cx="26" cy="58" r="1.5" fill="rgba(190,226,255,0.85)"/>
+        <path class="line-art" stroke-width="1.8" d="M 64 66 Q 48 92 26 100 Q 52 98 76 74"/>
+        <path class="line-art" stroke-width="1.7" d="M 122 66 Q 140 84 156 84 Q 142 72 136 64"/>
+        <path class="line-art" stroke-width="1.6" d="M 144 60 L 160 66"/>
+      </svg>
+    </button>
+
+    <button id="el-hourglass" class="item anim-float" aria-label="hourglass">
+      <svg viewBox="0 0 80 120" xmlns="http://www.w3.org/2000/svg">
+        <line class="line-art" stroke-width="2.4" x1="16" y1="14" x2="64" y2="14"/>
+        <line class="line-art" stroke-width="2.4" x1="16" y1="106" x2="64" y2="106"/>
+        <path class="line-art" stroke-width="1.9" d="M 22 14 C 22 46 37 54 40 60 C 43 54 58 46 58 14"/>
+        <path class="line-art" stroke-width="1.9" d="M 22 106 C 22 74 37 66 40 60 C 43 66 58 74 58 106"/>
+        <path class="line-soft" stroke-width="1.3" d="M 29 36 Q 40 42 51 36"/>
+        <line class="line-soft" stroke-width="1.1" stroke-dasharray="3 4" x1="40" y1="60" x2="40" y2="94"/>
+        <path class="line-soft" stroke-width="1.3" d="M 26 102 Q 40 84 54 102"/>
+      </svg>
+    </button>
+
+    <button id="el-porthole" class="item" aria-label="porthole">
+      <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <circle class="line-art" stroke-width="2.2" cx="50" cy="50" r="38"/>
+        <circle class="line-soft" stroke-width="1.4" cx="50" cy="50" r="27"/>
+        <circle cx="50" cy="17" r="1.8" fill="rgba(190,226,255,0.75)"/>
+        <circle cx="50" cy="83" r="1.8" fill="rgba(190,226,255,0.75)"/>
+        <circle cx="17" cy="50" r="1.8" fill="rgba(190,226,255,0.75)"/>
+        <circle cx="83" cy="50" r="1.8" fill="rgba(190,226,255,0.75)"/>
+        <circle cx="27" cy="27" r="1.6" fill="rgba(190,226,255,0.65)"/>
+        <circle cx="73" cy="27" r="1.6" fill="rgba(190,226,255,0.65)"/>
+        <circle cx="27" cy="73" r="1.6" fill="rgba(190,226,255,0.65)"/>
+        <circle cx="73" cy="73" r="1.6" fill="rgba(190,226,255,0.65)"/>
+        <path class="line-soft" stroke-width="1.2" d="M 34 40 Q 42 32 54 32"/>
+      </svg>
+    </button>
+
+    <button id="el-helm" class="item anim-float" aria-label="helm">
+      <svg viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg">
+        <circle class="line-art" stroke-width="2" cx="55" cy="55" r="27"/>
+        <circle class="line-soft" stroke-width="1.3" cx="55" cy="55" r="11"/>
+        <circle cx="55" cy="55" r="3" fill="rgba(215,240,255,0.85)"/>
+        <path class="line-art" stroke-width="2" d="M 55 8 L 55 28 M 55 82 L 55 102 M 8 55 L 28 55 M 82 55 L 102 55"/>
+        <path class="line-art" stroke-width="1.8" d="M 21 21 L 36 36 M 74 74 L 89 89 M 89 21 L 74 36 M 36 74 L 21 89"/>
+        <circle class="line-soft" stroke-width="1.2" cx="55" cy="8" r="3.5"/>
+        <circle class="line-soft" stroke-width="1.2" cx="55" cy="102" r="3.5"/>
+        <circle class="line-soft" stroke-width="1.2" cx="8" cy="55" r="3.5"/>
+        <circle class="line-soft" stroke-width="1.2" cx="102" cy="55" r="3.5"/>
+      </svg>
+    </button>
+
+    <button id="el-plank" class="item" aria-label="plank">
+      <svg viewBox="0 0 150 48" xmlns="http://www.w3.org/2000/svg">
+        <path class="line-art" stroke-width="1.7" d="M 6 18 L 142 10 L 146 28 L 10 38 Z"/>
+        <path class="line-soft" stroke-width="1.1" d="M 18 24 Q 65 20 130 18 M 25 31 Q 78 28 124 24"/>
+      </svg>
+    </button>
+
+    <button id="el-bottle" class="item anim-bob" aria-label="bottle">
+      <svg viewBox="0 0 90 130" xmlns="http://www.w3.org/2000/svg">
+        <path class="line-art" stroke-width="1.9" d="M 36 16 L 54 16 L 54 38 C 54 50 70 54 70 74 L 70 108 Q 70 120 45 120 Q 20 120 20 108 L 20 74 C 20 54 36 50 36 38 Z"/>
+        <rect class="line-art" stroke-width="1.6" x="37" y="8" width="16" height="8" rx="2"/>
+        <path class="line-soft" stroke-width="1.5" d="M 34 86 L 58 68 L 62 74 L 38 92 Z"/>
+        <path class="line-soft" stroke-width="1.1" d="M 42 78 L 54 70"/>
+      </svg>
+    </button>
+
+    <button id="el-clam-pearl" class="item" aria-label="clam-pearl">
+      <svg viewBox="0 0 140 95" xmlns="http://www.w3.org/2000/svg">
+        <circle id="clam-pearl-circle" cx="70" cy="54" r="13" fill="rgba(235,248,255,0.9)" stroke="#e0f2fe" stroke-width="1.5"/>
+        <path class="line-art" stroke-width="2" d="M 14 62 Q 70 92 126 62 Q 112 72 70 72 Q 28 72 14 62 Z"/>
+        <g id="clam-top-lid">
+          <path class="line-art" stroke-width="2" d="M 14 62 Q 18 22 70 18 Q 122 22 126 62 Q 70 68 14 62 Z"/>
+          <path class="line-soft" stroke-width="1.2" d="M 70 64 L 70 19 M 70 64 L 44 24 M 70 64 L 96 24 M 70 64 L 26 42 M 70 64 L 114 42"/>
+        </g>
+      </svg>
+    </button>
+
+    <button id="el-shell-trash" class="item" aria-label="shell">
+      <svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
+        <path class="line-art" stroke-width="2" d="M 46 82 L 74 82 L 82 72 Q 114 54 102 28 Q 84 12 60 12 Q 36 12 18 28 Q 6 54 38 72 Z"/>
+        <path class="line-soft" stroke-width="1.3" d="M 60 72 L 60 13 M 60 72 L 36 20 M 60 72 L 84 20 M 60 72 L 22 40 M 60 72 L 98 40"/>
+      </svg>
+    </button>
+
+    <button id="el-crevice" class="item" aria-label="crevice">
+      <svg viewBox="0 0 150 130" xmlns="http://www.w3.org/2000/svg">
+        <g class="seaweed">
+          <path class="line-art" stroke-width="1.5" d="M 48 82 Q 26 52 44 26 Q 56 8 38 -8"/>
+          <path class="line-soft" stroke-width="1.1" d="M 60 80 Q 78 50 62 22 Q 52 4 70 -14"/>
+        </g>
+        <g class="seaweed s2">
+          <path class="line-art" stroke-width="1.4" d="M 102 82 Q 124 55 106 28 Q 98 12 118 -4"/>
+        </g>
+        <path class="line-art" stroke-width="1.8" d="M 12 118 Q 28 80 74 78 Q 118 76 138 118"/>
+        <path class="line-soft" stroke-width="1.2" d="M 38 106 Q 74 96 112 106 M 66 80 L 62 102 L 78 114"/>
+      </svg>
+    </button>
+  </main>
+
+  <!-- ===== Message Modal ===== -->
+  <div id="msg-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <button class="modal-close" id="msg-close">&times;</button>
+      <div class="pearl-icon" id="pearl-icon" style="display:none;">
+        <svg width="46" height="46" viewBox="0 0 46 46">
+          <circle cx="23" cy="23" r="16" fill="rgba(235,248,255,0.9)" stroke="rgba(186,230,253,0.9)" stroke-width="1.5"/>
+          <circle cx="18" cy="17" r="4" fill="rgba(255,255,255,0.95)"/>
+        </svg>
+      </div>
+      <div class="modal-title" id="msg-title"></div>
+      <div class="modal-body" id="msg-body"></div>
+    </div>
+  </div>
+
+  <!-- ===== Trash Talk Modal (貝殼：垃圾話便條貼牆) ===== -->
+  <div id="trash-modal" class="modal-backdrop">
+    <div class="modal-card wall-card">
+      <button class="modal-close" id="trash-close">&times;</button>
+      <div class="modal-title">垃圾話</div>
+      <div class="wall-toolbar">
+        <div class="mode-pill" role="tablist" aria-label="wall-role">
+          <button type="button" class="mode-btn active" id="mode-guest">留言牆</button>
+          <button type="button" class="mode-btn" id="mode-owner">我的視角</button>
+        </div>
+        <div class="wall-count" id="wall-count">0 則</div>
+      </div>
+      <form class="trash-form" id="trash-form">
+        <textarea
+          id="trash-input"
+          class="trash-textarea"
+          placeholder="今天想說什麼廢話、垃圾話，都丟進這顆貝殼裡吧..."
+          required
+        ></textarea>
+        <div class="trash-actions">
+          <button type="submit" class="trash-submit">送出</button>
+        </div>
+      </form>
+      <div class="wall-section-label" id="wall-section-label">留言牆紀錄</div>
+      <div class="trash-list" id="trash-list"></div>
+      <div class="sync-note" id="sync-status">雲端留言牆已連線</div>
+    </div>
+  </div>
+
+  <script>
+    const PASS = "0105";
+    const lockScreen = document.getElementById("lock-screen");
+    const pinInput = document.getElementById("pin-input");
+    const pinDots = document.querySelectorAll(".pin-dot");
+    const unlockBtn = document.getElementById("unlock-btn");
+
+    function updateDots() {
+      const len = pinInput.value.length;
+      pinDots.forEach((dot, i) => dot.classList.toggle("filled", i < len));
+    }
+
+    function tryUnlock() {
+      if (pinInput.value === PASS) {
+        lockScreen.classList.add("hidden");
+      } else {
+        pinInput.classList.remove("shake");
+        void pinInput.offsetWidth;
+        pinInput.classList.add("shake");
+        pinInput.value = "";
+        updateDots();
+      }
+    }
+
+    pinInput.addEventListener("input", () => {
+      pinInput.value = pinInput.value.replace(/\D/g, "").slice(0, 4);
+      updateDots();
+      if (pinInput.value.length === 4) setTimeout(tryUnlock, 150);
+    });
+    pinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+    unlockBtn.addEventListener("click", tryUnlock);
+
+    const bubbleContainer = document.getElementById("bubbles");
+    for (let i = 0; i < 24; i++) {
+      const b = document.createElement("span");
+      b.className = "bubble";
+      const size = 6 + Math.random() * 18;
+      b.style.width = `${size}px`;
+      b.style.height = `${size}px`;
+      b.style.left = `${Math.random() * 100}%`;
+      b.style.animationDuration = `${8 + Math.random() * 12}s`;
+      b.style.animationDelay = `${-Math.random() * 15}s`;
+      bubbleContainer.appendChild(b);
+    }
+
+    const msgModal = document.getElementById("msg-modal");
+    const msgTitle = document.getElementById("msg-title");
+    const msgBody = document.getElementById("msg-body");
+    const msgClose = document.getElementById("msg-close");
+    const pearlIcon = document.getElementById("pearl-icon");
+
+    function openMsg(title, body, showPearl = false) {
+      msgTitle.textContent = title;
+      msgTitle.style.display = title ? "block" : "none";
+      msgBody.textContent = body;
+      pearlIcon.style.display = showPearl ? "flex" : "none";
+      msgModal.classList.add("open");
+    }
+    msgClose.addEventListener("click", () => msgModal.classList.remove("open"));
+    msgModal.addEventListener("click", (e) => { if (e.target === msgModal) msgModal.classList.remove("open"); });
+
+    document.getElementById("el-manta").addEventListener("click", () => {
+      openMsg("", "願你新的一歲，游過更多漂亮的海域，遇見更多有趣的人和事。");
+    });
+    document.getElementById("el-hourglass").addEventListener("click", () => {
+      openMsg("", "時間又往前走了一歲，希望往後的每一天，都有值得期待的事情");
+    });
+    document.getElementById("el-turtle").addEventListener("click", () => {
+      openMsg("", "慢慢來，也能抵達很棒的地方。");
+    });
+    document.getElementById("el-bottle").addEventListener("click", () => {
+      openMsg("", "瓶裡塞著一張微濕的紙條：\n願你的煩惱都被海水沖淡，快樂則留得久一點。");
+    });
+    document.getElementById("el-porthole").addEventListener("click", () => {});
+    document.getElementById("el-helm").addEventListener("click", () => {
+      openMsg("", "希望你以後去過的每個地方，都能遇到讓你覺得不虛此行的風景。");
+    });
+    document.getElementById("el-plank").addEventListener("click", () => {});
+    document.getElementById("el-crevice").addEventListener("click", () => {});
+
+    const clamBtn = document.getElementById("el-clam-pearl");
+    clamBtn.addEventListener("click", () => {
+      clamBtn.classList.add("opened");
+      setTimeout(() => {
+        openMsg(
+          "",
+          "生日快樂 ！\n這一歲也經歷了好多事，有開心的，也有一些不太容易的時候。一路走到現在，真的辛苦你了。往後的日子，希望能多一些輕鬆、自在，還有值得開心的事情。\n其實一直很喜歡綠島除了那裡的海和風景，也是因為有你在那裡。很慶幸那時候選擇回去，也很開心有機會認識你。\n都還沒有跟你說過，我真的很喜歡你笑起來的樣子，所以新的一歲，要有很多很多發自內心笑出來的時刻。",
+          true
+        );
+      }, 420);
+    });
+
+    /* ===== Trash Talk Wall (Optional Cloud Endpoint Hook) ===== */
+    // 若之後想讓跨手機都直接讀寫同一個留言牆，可填入你的雲端 JSON/API 網址（預設留空走本機）
+    const WALL_API_URL = "https://script.google.com/macros/s/AKfycbwiH5eOLdP7_sbDWjXlhNOIQDeyhhI9w8HKE_XgJMYh0VsRCILC2sLi9Dy2a1PgQXKQ/exec";
+
+    const trashModal = document.getElementById("trash-modal");
+    const trashClose = document.getElementById("trash-close");
+    const trashForm = document.getElementById("trash-form");
+    const trashInput = document.getElementById("trash-input");
+    const trashList = document.getElementById("trash-list");
+    const wallCount = document.getElementById("wall-count");
+    const wallSectionLabel = document.getElementById("wall-section-label");
+    const syncStatus = document.getElementById("sync-status");
+    const modeGuest = document.getElementById("mode-guest");
+    const modeOwner = document.getElementById("mode-owner");
+
+    let currentRole = "guest";
+
+    async function openTrashWall() {
+      trashModal.classList.add("open");
+      await loadAndRenderWall();
+    }
+    document.getElementById("el-shell-trash").addEventListener("click", openTrashWall);
+
+    trashClose.addEventListener("click", () => trashModal.classList.remove("open"));
+    trashModal.addEventListener("click", (e) => { if (e.target === trashModal) trashModal.classList.remove("open"); });
+
+    modeGuest.addEventListener("click", async () => {
+      currentRole = "guest";
+      modeGuest.classList.add("active");
+      modeOwner.classList.remove("active");
+      wallSectionLabel.textContent = "留言牆紀錄";
+      await loadAndRenderWall();
+    });
+    modeOwner.addEventListener("click", async () => {
+      currentRole = "owner";
+      modeOwner.classList.add("active");
+      modeGuest.classList.remove("active");
+      wallSectionLabel.textContent = "全部垃圾話牆（你的視角）";
+      await loadAndRenderWall();
+    });
+
+    const STORAGE_KEY = "diveintothesea_trash_wall_v1";
+
+    function loadLocalWall() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch { return []; }
+    }
+    function saveLocalWall(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+    function formatNow() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    async function fetchWallItems() {
+      if (!WALL_API_URL) {
+        syncStatus.textContent = "本機留言牆模式（不同裝置不會自動互通）";
+        return loadLocalWall();
+      }
+      try {
+        const res = await fetch(WALL_API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("fetch failed");
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+        syncStatus.textContent = "已連線雲端留言牆";
+        return items;
+      } catch {
+        syncStatus.textContent = "雲端讀取失敗，顯示本機紀錄";
+        return loadLocalWall();
+      }
+    }
+
+    function renderWall(items) {
+      wallCount.textContent = `${items.length} 則`;
+      trashList.innerHTML = "";
+      if (!items.length) {
+        trashList.innerHTML = `<div class="empty-wall">還沒有垃圾話，先丟一則進來吧。</div>`;
+        return;
+      }
+      items.forEach((entry, idx) => {
+        const div = document.createElement("div");
+        div.className = `sticky-note c${idx % 4}`;
+        const authorLabel = currentRole === "owner" ? (entry.author || "訪客") : "";
+        div.innerHTML = `
+          <div class="trash-meta">
+            <span>${entry.date || ""}</span>
+            <span>${authorLabel}</span>
+          </div>
+          <div class="trash-text"></div>
+        `;
+        div.querySelector(".trash-text").textContent = entry.text;
+        trashList.appendChild(div);
+      });
+    }
+
+    async function loadAndRenderWall() {
+      const items = await fetchWallItems();
+      renderWall(items);
+    }
+
+    trashForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = trashInput.value.trim();
+      if (!text) return;
+
+      const entry = {
+        text,
+        date: formatNow(),
+        author: currentRole === "owner" ? "我" : "壽星",
+        ts: Date.now()
+      };
+
+      const items = loadLocalWall();
+      items.unshift(entry);
+      saveLocalWall(items);
+
+      if (WALL_API_URL) {
+        try {
+          await fetch(WALL_API_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(entry)
+          });
+          syncStatus.textContent = "已同步到雲端留言牆";
+          setTimeout(() => { loadAndRenderWall(); }, 900);
+        } catch {
+          syncStatus.textContent = "已存本機（雲端送出失敗）";
+        }
+      } else {
+        syncStatus.textContent = "已收進本機留言牆";
+      }
+
+      trashInput.value = "";
+      renderWall(items);
+    });
+  </script>
+</body>
+</html>
